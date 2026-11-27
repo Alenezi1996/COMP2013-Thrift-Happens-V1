@@ -26,6 +26,8 @@ export interface ItemsContainerProps {
     userQuantity: number,
     price: number,
   ) => void;
+  handleDeleteItem: (id: number) => void;
+  handleEditItem: (id: number) => void;
 }
 
 export interface ItemsQuantity {
@@ -52,6 +54,7 @@ export interface CheckoutContainerProps {
 
 export interface FormComponentProps {
   clothesArticle: ClothingProduct;
+  responseMessage: string;
   handleOnSubmit: (e: SubmitEvent<HTMLFormElement>) => void;
   handleOnChange: (
     e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>,
@@ -62,8 +65,9 @@ export default function ThriftHappensApp() {
   const [products, setproduct] = useState<ClothingProduct[]>([]);
   const [itemsQuantity, setItemsQuantity] = useState<ItemsQuantity[]>([]);
   const [checkoutItems, setCheckoutItems] = useState<CheckoutItem[]>([]);
+  const [responseMessage, setResponseMessage] = useState<string>("");
   const [clothesArticle, setClothesArticle] = useState<ClothingProduct>({
-    id: 0,
+    id: -1,
     name: "",
     image: "",
     fit: "men",
@@ -79,7 +83,11 @@ export default function ThriftHappensApp() {
   async function getProductFromDB() {
     try {
       const { data } = await axios.get("http://localhost:3000/data");
-      setproduct(data);
+
+      setproduct(
+        data.sort((a: ClothingProduct, b: ClothingProduct) => b.id - a.id),
+      );
+
       setItemsQuantity(
         data.map((product: ClothingProduct) => ({
           id: product.id,
@@ -93,21 +101,6 @@ export default function ThriftHappensApp() {
   }
 
   useEffect(() => {
-    async function getProductFromDB() {
-      try {
-        const { data } = await axios.get("http://localhost:3000/data");
-        setproduct(data);
-        setItemsQuantity(
-          data.map((product: ClothingProduct) => ({
-            id: product.id,
-            userQuantity: 0,
-            remainQuantity: product.quantity,
-          })),
-        );
-      } catch (error) {
-        console.log(error);
-      }
-    }
     getProductFromDB();
   }, []);
 
@@ -204,6 +197,8 @@ export default function ThriftHappensApp() {
     (total, item) => total + item.price * item.userQuantity,
     0,
   );
+  console.log(checkoutItems);
+  console.log("Total:", checkoutTotal);
 
   function handleOnChange(
     e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>,
@@ -217,9 +212,86 @@ export default function ThriftHappensApp() {
     }));
   }
 
-  function handleOnSubmit(e: SubmitEvent<HTMLFormElement>) {
+  async function handleOnSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
-    return;
+
+    //if the input of the form is brand new article
+    //use the post route to create a new clothing article
+    if (clothesArticle.id === -1) {
+      try {
+        await axios
+          .post("http://localhost:3000/data", {
+            ...clothesArticle,
+            id: parseInt((Math.random() * 10000 + 50).toFixed(0)),
+          })
+          .then((response) => {
+            console.log(response.data);
+            setResponseMessage(response.data.message);
+          });
+        await getProductFromDB();
+
+        setClothesArticle({
+          id: -1,
+          name: "",
+          image: "",
+          fit: "men",
+          category: "hoodie",
+          size: "M",
+          color: "",
+          description: "",
+          price: 0,
+          quantity: 0,
+          itemQuantity: 0,
+        });
+      } catch (error) {
+        console.log(error);
+      }
+    } else {
+      try {
+        await axios
+          .patch(
+            `http://localhost:3000/data/${clothesArticle.id}`,
+            clothesArticle,
+          )
+          .then((response) => setResponseMessage(response.data.message))
+          .then(() => getProductFromDB());
+        setClothesArticle({
+          id: -1,
+          name: "",
+          image: "",
+          fit: "men",
+          category: "hoodie",
+          size: "M",
+          color: "",
+          description: "",
+          price: 0,
+          quantity: 0,
+          itemQuantity: 0,
+        });
+      } catch (error) {
+        console.log(error);
+      }
+    }
+  }
+  async function handleDeleteItem(id: number) {
+    try {
+      await axios
+        .delete(`http://localhost:3000/data/${id}`)
+        .then((response) => setResponseMessage(response.data.message))
+        .then(() => getProductFromDB());
+    } catch (error) {
+      console.log(error);
+    }
+  }
+
+  function handleEditItem(id: number) {
+    const itemToEdit: ClothingProduct = products.find(
+      (item) => item.id === id,
+    ) || { ...clothesArticle };
+    if (!itemToEdit) {
+      throw new Error(`Product with id ${id} cannot be found`);
+    }
+    setClothesArticle({ ...itemToEdit });
   }
 
   return (
@@ -231,7 +303,10 @@ export default function ThriftHappensApp() {
           itemsQuantity={itemsQuantity}
           handleAdjustQuantityCounter={handleAdjustQuantityCounter}
           handleAddToCheckout={handleAddToCheckout}
+          handleDeleteItem={handleDeleteItem}
+          handleEditItem={handleEditItem}
         />
+
         <CheckoutContainer
           checkoutItems={checkoutItems}
           checkoutTotal={checkoutTotal}
@@ -240,6 +315,7 @@ export default function ThriftHappensApp() {
         />
         <FormComponent
           clothesArticle={clothesArticle}
+          responseMessage={responseMessage}
           handleOnSubmit={handleOnSubmit}
           handleOnChange={handleOnChange}
         />

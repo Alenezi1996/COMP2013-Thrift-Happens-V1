@@ -44,3 +44,76 @@ server.get("/data", async (request, response) => {
     response.status(500).send(error);
   }
 });
+
+//Post route to add a clothing item to the DB
+
+server.post("/data", async (request, response) => {
+  console.log(request.body);
+  const {
+    id,
+    name,
+    image,
+    fit,
+    category,
+    size,
+    color,
+    description,
+    price,
+    quantity,
+    itemQuantity,
+  } = request.body;
+  const newArticle = new ClothesItem({
+    id,
+    name,
+    image,
+    fit,
+    category,
+    size,
+    color,
+    description,
+    price,
+    quantity,
+    itemQuantity,
+  });
+  try {
+    await newArticle.save();
+    response.status(201).send({
+      message: `The new Item with id ${id} has been added successfully`,
+    });
+  } catch (error) {
+    console.log(error);
+    response.status(500).send(error);
+  }
+});
+
+//DELETE route to delete one clothes article
+server.delete("/data/:id", async (request, response) => {
+  //because param will convert the id to a string, we have to reconvert it to a number
+  //to abide by model schema
+  const id = Number(request.params.id);
+  try {
+    await ClothesItem.findOneAndDelete({ id });
+    response
+      .status(201)
+      .send({ message: `Item with id ${id} has been successfully deleted` });
+  } catch (error) {
+    console.log(error);
+    response.status(500).send(error);
+  }
+});
+
+//PATCH route to edit one clothes article by id
+server.patch("/data/:id", async (request, response) => {
+  const id = Number(request.params.id);
+  const clothesArticle = request.body;
+  console.log(clothesArticle);
+  try {
+    await ClothesItem.findOneAndUpdate({ id }, { ...clothesArticle });
+    response
+      .status(201)
+      .send({ message: `Item with id ${id} has been successfully edited` });
+  } catch (error) {
+    console.log(error);
+    response.status(500).send(error);
+  }
+});
